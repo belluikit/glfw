@@ -47,9 +47,9 @@ Alterations made by this fork (github.com/belluikit/glfw):
 - `glfw/src/win32_platform.h`: IME/preedit support; MIME clipboard flavors; OLE drop-target drag-motion; touch input.
 - `glfw/src/win32_window.c`: IME/preedit support; MIME clipboard flavors; OLE drop-target drag-motion; touch input, including cancelling touches on teardown; wheel-message modifiers for the extended scroll callback.
 - `glfw/src/window.c`: IME/preedit support.
-- `glfw/src/wl_init.c`: IME (text-input protocols); MIME clipboard flavors; xdg-dialog modality; xdg-foreign export; drag-out; survive compositors without a seat; touch input; the seat bound at version 8 for pointer frames, axis sources and axis stops (from 5) and high-resolution wheel steps (from 8); a test hook for the bound seat version.
-- `glfw/src/wl_platform.h`: IME (text-input protocols) and the preedit commit/done feedback-loop fix; MIME clipboard flavors; modality; xdg-foreign; drag-out; touch input; the seat version and the pointer frame's scroll.
-- `glfw/src/wl_window.c`: IME and the preedit feedback-loop fix; MIME clipboard flavors; window parenting and modality; xdg-foreign; drag-out; seatless-compositor and data-offer listener fixes (a crash in `glfwStartWaylandDrag`); NULL-window guard on drag enter; touch input; pointer frames, axis sources and axis stops for the extended scroll callback; the axis_value120 listener and the keymap mapped private, both required from seat version 7 and 8.
+- `glfw/src/wl_init.c`: IME (text-input protocols); MIME clipboard flavors; xdg-dialog modality; xdg-foreign export; drag-out; survive compositors without a seat; touch input; the seat bound at version 8 for pointer frames, axis sources and axis stops (from 5) and high-resolution wheel steps (from 8); a test hook for the bound seat version; the pointer-gestures protocol bound for trackpad pinch.
+- `glfw/src/wl_platform.h`: IME (text-input protocols) and the preedit commit/done feedback-loop fix; MIME clipboard flavors; modality; xdg-foreign; drag-out; touch input; the seat version and the pointer frame's scroll; the pointer-gestures protocol and the pinch in progress.
+- `glfw/src/wl_window.c`: IME and the preedit feedback-loop fix; MIME clipboard flavors; window parenting and modality; xdg-foreign; drag-out; seatless-compositor and data-offer listener fixes (a crash in `glfwStartWaylandDrag`); NULL-window guard on drag enter; touch input; pointer frames, axis sources and axis stops for the extended scroll callback; the axis_value120 listener and the keymap mapped private, both required from seat version 7 and 8; trackpad pinch (`zwp_pointer_gesture_pinch_v1`) for the pinch callback, and its test hooks.
 - `glfw/src/x11_init.c`: IME/preedit support; MIME clipboard flavors; window modality; drag-motion callback; XInput 2.2 requested for touch input.
 - `glfw/src/x11_platform.h`: IME/preedit support; MIME clipboard flavors; window modality; drag-motion callback; touch input.
 - `glfw/src/x11_window.c`: IME/preedit support; MIME clipboard flavors; window parenting and modality; reaping INCR clipboard transfers to a requestor that went away; drag-motion callback; scroll modifiers for the extended scroll callback; touch input (XInput 2.2 touch events) and its test hooks; dropping the duplicate raw motion an XInput 2.1+ server sends under a pointer grab.
@@ -68,10 +68,12 @@ under its own license in the file) and their `wayland-scanner` output:
 - `glfw/deps/wayland/text-input-unstable-v1.xml`, `glfw/deps/wayland/text-input-unstable-v3.xml` (IME)
 - `glfw/deps/wayland/xdg-dialog-v1.xml` (window modality)
 - `glfw/deps/wayland/xdg-foreign-unstable-v2.xml` (portal parenting)
+- `glfw/deps/wayland/pointer-gestures-unstable-v1.xml` (trackpad pinch), from wayland-protocols 1.45. The file carries no license block; wayland-protocols' `COPYING` (MIT) covers it.
 - `glfw/include/text-input-unstable-v1-client-protocol.h`, `glfw/include/text-input-unstable-v1-client-protocol-code.h`
 - `glfw/include/text-input-unstable-v3-client-protocol.h`, `glfw/include/text-input-unstable-v3-client-protocol-code.h`
 - `glfw/include/xdg-dialog-v1-client-protocol.h`, `glfw/include/xdg-dialog-v1-client-protocol-code.h`
 - `glfw/include/xdg-foreign-unstable-v2-client-protocol.h`, `glfw/include/xdg-foreign-unstable-v2-client-protocol-code.h`
+- `glfw/include/pointer-gestures-unstable-v1-client-protocol.h`, `glfw/include/pointer-gestures-unstable-v1-client-protocol-code.h`
 
 Added by go-gl/glfw: `wayland-scanner` output for the protocols upstream GLFW
 ships, generated at vendoring time instead of by CMake:

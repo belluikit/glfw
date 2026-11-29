@@ -385,3 +385,123 @@ func TestWaylandSeatBoundForValue120(t *testing.T) {
 	}
 	t.Logf("wl_seat bound at version %d", v)
 }
+
+// Wayland: the gestures global is bound where the compositor offers it, as
+// the harness's sway does (belluikit/glfw#14). The pointer's pinch gesture
+// is made once the seat has a pointer, which headless sway may not have
+// before a device appears, so it is only logged.
+func TestWaylandPinchGesturesBound(t *testing.T) {
+	var wayland bool
+	do(func() { wayland = glfw.GetPlatform() == glfw.PlatformWayland })
+	if !wayland {
+		t.Skip("Wayland-only")
+	}
+	var manager, pinch bool
+	do(func() { manager, pinch, _ = glfw.TestPinchStateWayland() })
+	if !manager {
+		t.Fatal("zwp_pointer_gestures_v1 not bound")
+	}
+	t.Logf("pinch gesture made: %v", pinch)
+}
+
+// Wayland: a pinch reaches the pinch callback as began with scale 1, changed
+// steps each relative to the one before, then ended or cancelled with scale
+// 1 (belluikit/glfw#14). The protocol's scale is relative to the start of
+// the pinch, so 1.5, 3 and 1.5 must arrive as 1.5, 2 and 0.5. A pinch that
+// begins outside the window's content, or whose window is destroyed, reports
+// nothing. A virtual pointer can't send a gesture, so the test hook feeds the
+// events; scripts/inputrig checks a real touchpad's pinch under GNOME.
+func TestWaylandPinchMapsProtocolScale(t *testing.T) {
+	var wayland bool
+	do(func() { wayland = glfw.GetPlatform() == glfw.PlatformWayland })
+	if !wayland {
+		t.Skip("Wayland-only")
+	}
+
+	type step struct {
+		scale float64
+		phase glfw.GesturePhase
+	}
+	var got []step
+	record := func(_ *glfw.Window, scale float64, phase glfw.GesturePhase) {
+		got = append(got, step{scale, phase})
+	}
+	w := newHiddenWindow(t)
+	do(func() { w.SetPinchCallback(record) })
+
+	feed := func(w *glfw.Window, event glfw.WaylandPinchEvent, scale float64, cancelled, decoration bool) {
+		do(func() { glfw.TestPinchWayland(w, event, scale, cancelled, decoration) })
+	}
+	check := func(name string, want []step) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s: got %v, want %v", name, got, want)
+		}
+		for i := range want {
+			d := got[i].scale - want[i].scale
+			if got[i].phase != want[i].phase || d > 1e-6 || d < -1e-6 {
+				t.Errorf("%s: step %d got %+v, want %+v (all: %v)", name, i, got[i], want[i], got)
+			}
+		}
+		got = nil
+	}
+
+	feed(w, glfw.WaylandPinchBegin, 0, false, false)
+	feed(w, glfw.WaylandPinchUpdate, 1.5, false, false)
+	feed(w, glfw.WaylandPinchUpdate, 3, false, false)
+	feed(w, glfw.WaylandPinchUpdate, 1.5, false, false)
+	feed(w, glfw.WaylandPinchEnd, 0, false, false)
+	check("pinch", []step{
+		{1, glfw.GesturePhaseBegan},
+		{1.5, glfw.GesturePhaseChanged},
+		{2, glfw.GesturePhaseChanged},
+		{0.5, glfw.GesturePhaseChanged},
+		{1, glfw.GesturePhaseEnded},
+	})
+
+	feed(w, glfw.WaylandPinchBegin, 0, false, false)
+	// The protocol's scale is 24.8 fixed point, so each value here is exact in it
+	feed(w, glfw.WaylandPinchUpdate, 0.75, false, false)
+	feed(w, glfw.WaylandPinchEnd, 0, true, false)
+	check("cancelled pinch", []step{
+		{1, glfw.GesturePhaseBegan},
+		{0.75, glfw.GesturePhaseChanged},
+		{1, glfw.GesturePhaseCancelled},
+	})
+
+	feed(w, glfw.WaylandPinchBegin, 0, false, true)
+	feed(w, glfw.WaylandPinchUpdate, 2, false, false)
+	feed(w, glfw.WaylandPinchEnd, 0, false, false)
+	check("pinch over a decoration", nil)
+
+	// A pinch whose window goes away mid-gesture: nothing more is reported,
+	// and the backend lets go of the window. glfwDestroyWindow clears the
+	// callbacks first, so only the state shows a pointer left dangling.
+	var other *glfw.Window
+	var err error
+	do(func() {
+		glfw.DefaultWindowHints()
+		glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
+		glfw.WindowHint(glfw.Visible, glfw.False)
+		other, err = glfw.CreateWindow(320, 240, t.Name()+"-other", nil, nil)
+	})
+	if err != nil {
+		t.Fatalf("CreateWindow: %v", err)
+	}
+	do(func() { other.SetPinchCallback(record) })
+	inProgress := func() (p bool) {
+		do(func() { _, _, p = glfw.TestPinchStateWayland() })
+		return p
+	}
+	feed(other, glfw.WaylandPinchBegin, 0, false, false)
+	if !inProgress() {
+		t.Fatal("no pinch in progress after a begin over the window")
+	}
+	do(other.Destroy)
+	if inProgress() {
+		t.Error("a pinch is still in progress over the destroyed window")
+	}
+	feed(w, glfw.WaylandPinchUpdate, 2, false, false)
+	feed(w, glfw.WaylandPinchEnd, 0, false, false)
+	check("pinch of a destroyed window", []step{{1, glfw.GesturePhaseBegan}})
+}

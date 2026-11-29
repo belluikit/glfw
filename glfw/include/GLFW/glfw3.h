@@ -6082,10 +6082,11 @@ GLFWAPI GLFWscrollexfun glfwSetScrollExCallback(GLFWwindow* window, GLFWscrollex
  *  belluikit/glfw extension (belluikit/glfw#13). It is called as two fingers
  *  pinch on a trackpad over the window, with the change in size at each step.
  *
- *  Pinches are reported on macOS. Elsewhere the callback never fires: a
- *  Windows precision touchpad sends a pinch to the window as ctrl+wheel
- *  instead, which the extended scroll callback reports with
- *  `GLFW_MOD_CONTROL`.
+ *  Pinches are reported on macOS, and on Wayland where the compositor offers
+ *  `zwp_pointer_gestures_v1` and passes the pinch on to the window.
+ *  Elsewhere the callback never fires: a Windows precision touchpad sends a
+ *  pinch to the window as ctrl+wheel instead, which the extended scroll
+ *  callback reports with `GLFW_MOD_CONTROL`.
  *
  *  @param[in] window The window whose callback to set.
  *  @param[in] callback The new pinch callback, or `NULL` to remove the

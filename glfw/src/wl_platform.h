@@ -138,6 +138,10 @@ struct wl_output;
 #define zxdg_exported_v2_interface _glfw_zxdg_exported_v2_interface
 #define wl_surface_interface _glfw_wl_surface_interface
 #define wp_fractional_scale_v1_interface _glfw_wp_fractional_scale_v1_interface
+#define zwp_pointer_gestures_v1_interface _glfw_zwp_pointer_gestures_v1_interface
+#define zwp_pointer_gesture_swipe_v1_interface _glfw_zwp_pointer_gesture_swipe_v1_interface
+#define zwp_pointer_gesture_pinch_v1_interface _glfw_zwp_pointer_gesture_pinch_v1_interface
+#define zwp_pointer_gesture_hold_v1_interface _glfw_zwp_pointer_gesture_hold_v1_interface
 
 #define GLFW_WAYLAND_WINDOW_STATE         _GLFWwindowWayland  wl;
 #define GLFW_WAYLAND_LIBRARY_WINDOW_STATE _GLFWlibraryWayland wl;
@@ -469,6 +473,8 @@ typedef struct _GLFWlibraryWayland
     struct wp_fractional_scale_manager_v1*  fractionalScaleManager;
     struct zwp_text_input_manager_v1*       textInputManagerV1;
     struct zwp_text_input_manager_v3*       textInputManagerV3;
+    struct zwp_pointer_gestures_v1*         pointerGestures;
+    struct zwp_pointer_gesture_pinch_v1*    pinchGesture;
 
     _GLFWofferWayland*          offers;
     unsigned int                offerCount;
@@ -576,6 +582,16 @@ typedef struct _GLFWlibraryWayland
         uint32_t                source;    // of this frame, or of the last
         GLFWbool                gesture;   // a finger scroll has begun
     } scroll;
+
+    // The trackpad pinch in progress (belluikit/glfw#14). The protocol's
+    // scale is relative to the start of the pinch and the pinch callback's to
+    // the previous step, so the last scale is kept to divide by. The window
+    // is NULL when no pinch is in progress or it began outside a window's
+    // content.
+    struct {
+        _GLFWwindow*            window;
+        double                  scale;
+    } pinch;
 
     // Touch points currently down, delivered to the touch callback
     // (belluikit/glfw#1). wl_touch up/motion/cancel events carry only the
@@ -774,5 +790,6 @@ void _glfwAddOutputWayland(uint32_t name, uint32_t version);
 void _glfwUpdateBufferScaleFromOutputsWayland(_GLFWwindow* window);
 
 void _glfwAddSeatListenerWayland(struct wl_seat* seat);
+void _glfwCreatePinchGestureWayland(void);
 void _glfwAddDataDeviceListenerWayland(struct wl_data_device* device);
 
