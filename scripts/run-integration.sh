@@ -92,6 +92,8 @@ case "$BACKEND" in
   x11)
     unset WAYLAND_DISPLAY 2>/dev/null || true
     export DISPLAY=":99"
+    # Xvfb speaks XInput 2.2 and later, so the X11 touch tests must run, not skip
+    export GLFW_TEST_REQUIRE_X11_TOUCH=1
     Xvfb "$DISPLAY" -screen 0 1024x768x24 >/tmp/xvfb-glfw-it.log 2>&1 &
     pids+=("$!")
     for _ in $(seq 1 100); do

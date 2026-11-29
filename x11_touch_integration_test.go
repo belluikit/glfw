@@ -3,6 +3,7 @@
 package glfw_test
 
 import (
+	"os"
 	"testing"
 
 	glfw "github.com/belluikit/glfw"
@@ -23,6 +24,11 @@ func newX11TouchWindow(t *testing.T) *glfw.Window {
 		t.Skip("X11-only")
 	}
 	if !touch {
+		// run-integration.sh sets this for its own Xvfb, which speaks XInput
+		// 2.2 and later: there a skip would hide GLFW no longer asking for it.
+		if os.Getenv("GLFW_TEST_REQUIRE_X11_TOUCH") != "" {
+			t.Fatal("GLFW reports no XInput 2.2 touch on a server that has it")
+		}
 		t.Skip("the X server is older than XInput 2.2")
 	}
 	return newHiddenWindow(t)
