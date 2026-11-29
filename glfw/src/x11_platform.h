@@ -900,6 +900,14 @@ typedef struct _GLFWlibraryX11
         int         errorBase;
         int         major;
         int         minor;
+        // XInput 2.2 or later: touch events (belluikit/bellui#1515)
+        GLFWbool    touch;
+        // The last raw motion taken, to drop the copy an XInput 2.1 or later
+        // server sends while the pointer is grabbed (belluikit/bellui#1515)
+        GLFWbool    rawSeen;
+        Time        rawTime;
+        double      rawDX;
+        double      rawDY;
         PFN_XIQueryVersion QueryVersion;
         PFN_XISelectEvents SelectEvents;
     } xi;
@@ -991,6 +999,7 @@ void _glfwSetWindowMousePassthroughX11(_GLFWwindow* window, GLFWbool enabled);
 
 void _glfwSetRawMouseMotionX11(_GLFWwindow *window, GLFWbool enabled);
 GLFWbool _glfwRawMouseMotionSupportedX11(void);
+void _glfwSetTouchInputX11(_GLFWwindow* window, GLFWbool enabled);
 
 void _glfwPollEventsX11(void);
 void _glfwWaitEventsX11(void);

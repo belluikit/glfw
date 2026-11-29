@@ -737,6 +737,9 @@ struct _GLFWplatform
     void (*setCursorMode)(_GLFWwindow*,int);
     void (*setRawMouseMotion)(_GLFWwindow*,GLFWbool);
     GLFWbool (*rawMouseMotionSupported)(void);
+    // Optional (NULL on platforms that need no setup): a touch callback was
+    // set (GLFW_TRUE) or removed (GLFW_FALSE) on the window (belluikit/bellui#1515)
+    void (*setTouchInput)(_GLFWwindow*,GLFWbool);
     GLFWbool (*createCursor)(_GLFWcursor*,const GLFWimage*,int,int);
     GLFWbool (*createStandardCursor)(_GLFWcursor*,int);
     void (*destroyCursor)(_GLFWcursor*);

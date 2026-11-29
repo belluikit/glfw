@@ -5973,8 +5973,10 @@ GLFWAPI GLFWdragfun glfwSetDragCallback(GLFWwindow* window, GLFWdragfun callback
  *  cancelled by the system.
  *
  *  Touch is delivered on the platforms whose input protocol exposes it to the
- *  fork (Windows `WM_POINTER` and Wayland `wl_touch`); elsewhere the callback
- *  simply never fires. On X11 touch continues to arrive as an emulated mouse.
+ *  fork (Windows `WM_POINTER`, Wayland `wl_touch` and X11 with XInput 2.2 or
+ *  later); elsewhere the callback simply never fires. On macOS, and on an X11
+ *  server older than XInput 2.2, touch continues to arrive as an emulated
+ *  mouse.
  *
  *  Setting a touch callback changes platform behavior deliberately
  *  (belluikit/glfw#1):
@@ -5987,6 +5989,11 @@ GLFWAPI GLFWdragfun glfwSetDragCallback(GLFWwindow* window, GLFWdragfun callback
  *  - On Wayland, touches previously did nothing at all; with a callback set
  *    they are reported through it. The emulated mouse is unaffected because
  *    compositors do not emulate one for touch.
+ *  - On X11, the window selects XInput 2.2 touch events while a callback is
+ *    set, and the server then stops emulating a mouse for its touches, as on
+ *    Windows. Remove the callback to restore the emulated mouse. X11 has no
+ *    cancel: a touch sequence taken by a window manager's touch grab never
+ *    reaches the window, so `GLFW_TOUCH_CANCEL` is never reported there.
  *
  *  Events are delivered as the platform reports them; a multi-touch frame
  *  arrives as one callback call per touch point.
