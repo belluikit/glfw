@@ -654,14 +654,19 @@ static GLFWbool initExtensions(void)
                             &_glfw.x11.xi.eventBase,
                             &_glfw.x11.xi.errorBase))
         {
+            // 2.2 is the first version with touch events (belluikit/bellui#1515).
+            // The server answers with the highest version both sides support,
+            // so an older server still gives 2.0 and raw motion
             _glfw.x11.xi.major = 2;
-            _glfw.x11.xi.minor = 0;
+            _glfw.x11.xi.minor = 2;
 
             if (XIQueryVersion(_glfw.x11.display,
                                &_glfw.x11.xi.major,
                                &_glfw.x11.xi.minor) == Success)
             {
                 _glfw.x11.xi.available = GLFW_TRUE;
+                _glfw.x11.xi.touch = _glfw.x11.xi.major > 2 ||
+                                     _glfw.x11.xi.minor >= 2;
             }
         }
     }
@@ -1183,6 +1188,7 @@ GLFWbool _glfwConnectX11(int platformID, _GLFWplatform* platform)
         .setCursorMode = _glfwSetCursorModeX11,
         .setRawMouseMotion = _glfwSetRawMouseMotionX11,
         .rawMouseMotionSupported = _glfwRawMouseMotionSupportedX11,
+        .setTouchInput = _glfwSetTouchInputX11,
         .createCursor = _glfwCreateCursorX11,
         .createStandardCursor = _glfwCreateStandardCursorX11,
         .destroyCursor = _glfwDestroyCursorX11,

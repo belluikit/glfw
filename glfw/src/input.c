@@ -1240,6 +1240,13 @@ GLFWAPI GLFWtouchfun glfwSetTouchCallback(GLFWwindow* handle, GLFWtouchfun cbfun
 
     _GLFW_REQUIRE_INIT_OR_RETURN(NULL);
     _GLFW_SWAP(GLFWtouchfun, window->callbacks.touch, cbfun);
+
+    // On X11 the window has to ask the server for touch events, which also
+    // stops the server emulating a mouse for its touches (belluikit/bellui#1515)
+    const GLFWbool enabled = window->callbacks.touch != NULL;
+    if (_glfw.platform.setTouchInput && enabled != (cbfun != NULL))
+        _glfw.platform.setTouchInput(window, enabled);
+
     return cbfun;
 }
 

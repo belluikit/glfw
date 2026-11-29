@@ -873,14 +873,19 @@ type TouchCallback func(w *Window, touchID int, phase TouchPhase, x, y float64)
 // SetTouchCallback sets the touch callback, which reports touchscreen
 // contacts on the window's content area independently of the emulated mouse —
 // a belluikit/glfw extension (belluikit/glfw#1). Touch is delivered on
-// Windows (WM_POINTER) and Wayland (wl_touch); elsewhere the callback simply
-// never fires (on X11 touch continues to arrive as an emulated mouse).
+// Windows (WM_POINTER), Wayland (wl_touch) and X11 with XInput 2.2 or later
+// (belluikit/bellui#1515); elsewhere the callback simply never fires (on macOS,
+// and on an older X server, touch continues to arrive as an emulated mouse).
 //
 // Setting a callback deliberately changes platform behavior: on Windows,
 // touches are consumed as touch events while a callback is set, suppressing
 // the system's legacy mouse emulation for them — including tap-to-left-click
 // and the press-and-hold promotion to right-click; pass nil to restore the
-// legacy behavior. On Wayland, touches previously did nothing at all.
+// legacy behavior. On X11 the window selects XInput 2.2 touch events while a
+// callback is set, which stops the server emulating a mouse for its touches
+// in the same way; X11 never reports TouchCancel, because a sequence a window
+// manager's touch grab takes never reaches the window. On Wayland, touches
+// previously did nothing at all.
 //
 // Setting or removing the callback while touch points are down truncates
 // their sequences: a point already down when the callback is set reports

@@ -1587,6 +1587,51 @@ static void releaseMonitor(_GLFWwindow* window)
     }
 }
 
+// Touch input (belluikit/bellui#1515). XInput 2.2 reports a touchscreen
+// contact as XI_TouchBegin, XI_TouchUpdate and XI_TouchEnd on the window that
+// selected them, with the touch id in detail and the position relative to the
+// window. Returns whether the event was a touch event.
+//
+// X11 has no touch cancel. GLFW selects no XI_TouchOwnership events, so the
+// server holds a sequence back until GLFW owns it: one that a passive touch
+// grab (a window manager gesture) accepts never reaches GLFW at all, and one
+// GLFW receives is GLFW's to the end.
+//
+static GLFWbool inputTouchX11(int evtype, void* data)
+{
+    int phase;
+
+    switch (evtype)
+    {
+        case XI_TouchBegin:
+            phase = GLFW_TOUCH_BEGIN;
+            break;
+        case XI_TouchUpdate:
+            phase = GLFW_TOUCH_MOVE;
+            break;
+        case XI_TouchEnd:
+            phase = GLFW_TOUCH_END;
+            break;
+        default:
+            return GLFW_FALSE;
+    }
+
+    const XIDeviceEvent* de = data;
+    _GLFWwindow* window = NULL;
+
+    if (XFindContext(_glfw.x11.display,
+                     de->event,
+                     _glfw.x11.context,
+                     (XPointer*) &window) != 0)
+    {
+        // The window has already been destroyed
+        return GLFW_TRUE;
+    }
+
+    _glfwInputTouch(window, (int) de->detail, phase, de->event_x, de->event_y);
+    return GLFW_TRUE;
+}
+
 // Process the specified X event
 //
 static void processEvent(XEvent *event)
@@ -1626,15 +1671,17 @@ static void processEvent(XEvent *event)
 
     if (event->type == GenericEvent)
     {
-        if (_glfw.x11.xi.available)
+        // Xlib hands a cookie's data out once, so it is fetched here for every
+        // XInput 2 event type and freed after whichever handler took it
+        if (_glfw.x11.xi.available &&
+            event->xcookie.extension == _glfw.x11.xi.majorOpcode &&
+            XGetEventData(_glfw.x11.display, &event->xcookie))
         {
             _GLFWwindow* window = _glfw.x11.disabledCursorWindow;
 
-            if (window &&
-                window->rawMouseMotion &&
-                event->xcookie.extension == _glfw.x11.xi.majorOpcode &&
-                XGetEventData(_glfw.x11.display, &event->xcookie) &&
-                event->xcookie.evtype == XI_RawMotion)
+            if (event->xcookie.evtype == XI_RawMotion &&
+                window &&
+                window->rawMouseMotion)
             {
                 XIRawEvent* re = event->xcookie.data;
                 if (re->valuators.mask_len)
@@ -1655,6 +1702,8 @@ static void processEvent(XEvent *event)
                     _glfwInputCursorPos(window, xpos, ypos);
                 }
             }
+            else
+                inputTouchX11(event->xcookie.evtype, event->xcookie.data);
 
             XFreeEventData(_glfw.x11.display, &event->xcookie);
         }
@@ -3313,6 +3362,34 @@ GLFWbool _glfwRawMouseMotionSupportedX11(void)
     return _glfw.x11.xi.available;
 }
 
+// Asks the server for the window's touch events, or stops asking
+// (belluikit/bellui#1515). While a client selects them on a window, the server
+// sends that client touch events for it instead of an emulated mouse.
+//
+void _glfwSetTouchInputX11(_GLFWwindow* window, GLFWbool enabled)
+{
+    if (!_glfw.x11.xi.touch)
+        return;
+
+    XIEventMask em;
+    unsigned char mask[XIMaskLen(XI_LASTEVENT)] = { 0 };
+
+    em.deviceid = XIAllMasterDevices;
+    em.mask_len = sizeof(mask);
+    em.mask = mask;
+
+    if (enabled)
+    {
+        // The server refuses a selection with only some of the three
+        XISetMask(mask, XI_TouchBegin);
+        XISetMask(mask, XI_TouchUpdate);
+        XISetMask(mask, XI_TouchEnd);
+    }
+
+    XISelectEvents(_glfw.x11.display, window->x11.handle, &em, 1);
+    XFlush(_glfw.x11.display);
+}
+
 void _glfwPollEventsX11(void)
 {
     drainEmptyEvents();
@@ -4421,3 +4498,75 @@ GLFWAPI const char* glfwGetX11SelectionString(void)
 
 #endif // _GLFW_X11
 
+
+//////////////////////////////////////////////////////////////////////////
+//////                      Test hooks (bellui#1515)                 //////
+//////////////////////////////////////////////////////////////////////////
+
+// Whether the server speaks XInput 2.2 or later, so touch can be selected
+//
+GLFWAPI int _glfwTestTouchAvailableX11(void)
+{
+    return _glfw.x11.xi.touch;
+}
+
+typedef XIEventMask* (* PFN_XIGetSelectedEvents)(Display*,Window,int*);
+
+// What the server says the window selected for touch on the master devices:
+// 1 for all three touch events, 0 for none, -1 for some or on failure
+//
+GLFWAPI int _glfwTestTouchSelectedX11(GLFWwindow* handle)
+{
+    _GLFWwindow* window = (_GLFWwindow*) handle;
+    PFN_XIGetSelectedEvents getSelected = (PFN_XIGetSelectedEvents)
+        _glfwPlatformGetModuleSymbol(_glfw.x11.xi.handle, "XIGetSelectedEvents");
+    if (!getSelected)
+        return -1;
+
+    int count = 0;
+    XIEventMask* masks = getSelected(_glfw.x11.display, window->x11.handle, &count);
+    if (!masks && count < 0)
+        return -1;
+
+    int found = 0;
+    for (int i = 0;  i < count;  i++)
+    {
+        if (masks[i].deviceid != XIAllMasterDevices)
+            continue;
+
+        const int begin = masks[i].mask_len > XI_TouchBegin / 8 &&
+                          XIMaskIsSet(masks[i].mask, XI_TouchBegin);
+        const int update = masks[i].mask_len > XI_TouchUpdate / 8 &&
+                           XIMaskIsSet(masks[i].mask, XI_TouchUpdate);
+        const int end = masks[i].mask_len > XI_TouchEnd / 8 &&
+                        XIMaskIsSet(masks[i].mask, XI_TouchEnd);
+        found = begin + update + end;
+    }
+
+    if (masks)
+        XFree(masks);
+
+    if (found == 3)
+        return 1;
+    if (found == 0)
+        return 0;
+    return -1;
+}
+
+// Feeds one XI event to the touch path as if the server had sent it for the
+// window: lets a test check the phases, the id and the position without a
+// touchscreen. Returns whether the path took it as a touch event
+//
+GLFWAPI int _glfwTestInputTouchX11(GLFWwindow* handle, int evtype,
+                                   int touchID, double x, double y)
+{
+    _GLFWwindow* window = (_GLFWwindow*) handle;
+    XIDeviceEvent de;
+    memset(&de, 0, sizeof(de));
+    de.evtype = evtype;
+    de.event = window->x11.handle;
+    de.detail = touchID;
+    de.event_x = x;
+    de.event_y = y;
+    return inputTouchX11(evtype, &de);
+}
