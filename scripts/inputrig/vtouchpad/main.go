@@ -7,6 +7,8 @@
 //	pin              one-finger strokes up and left, to put the pointer in the top-left corner
 //	move dx dy n     one finger moves dx, dy (pad units, 0..1000 x 0..700) in n steps
 //	swipe2 dx dy n   two fingers move together dx, dy in n steps, 16ms apart, then lift
+//	pinch2 a b n     two fingers either side of the centre, a apart, move to b apart in n steps, then lift
+//	pinch3 a b n     as pinch2, but a third finger lands halfway, which cancels the pinch
 //	click            a finger rests on the pad and presses it
 //	wait ms          pause
 //
@@ -164,6 +166,61 @@ func fingers(n int, x, y, dx, dy int32, steps int) {
 	time.Sleep(50 * time.Millisecond)
 }
 
+// pinch puts two fingers down either side of the pad's centre, from pad
+// units apart, moves them symmetrically to to apart in steps, and lifts them.
+// With third, a third finger lands halfway through.
+func pinch(from, to int32, steps int, third bool) {
+	cx, cy := int32(maxX/2), int32(maxY/2)
+	put := func(gap int32) {
+		for i, x := range []int32{cx - gap/2, cx + gap/2} {
+			emit(evAbs, absMtSlot, int32(i))
+			emit(evAbs, absMtX, x)
+			emit(evAbs, absMtY, cy)
+		}
+		emit(evAbs, absX, cx-gap/2)
+		emit(evAbs, absY, cy)
+	}
+	for i := 0; i < 2; i++ {
+		emit(evAbs, absMtSlot, int32(i))
+		track++
+		emit(evAbs, absMtTracking, track)
+	}
+	put(from)
+	emit(evKey, btnTouch, 1)
+	emit(evKey, btnToolDoubletap, 1)
+	syn()
+	time.Sleep(16 * time.Millisecond)
+	fingers := 2
+	for s := 1; s <= steps; s++ {
+		if third && s == steps/2 {
+			emit(evAbs, absMtSlot, 2)
+			track++
+			emit(evAbs, absMtTracking, track)
+			emit(evAbs, absMtX, cx)
+			emit(evAbs, absMtY, cy+150)
+			emit(evKey, btnToolDoubletap, 0)
+			emit(evKey, btnToolTripletap, 1)
+			fingers = 3
+			logf("third finger down")
+		}
+		put(from + (to-from)*int32(s)/int32(steps))
+		syn()
+		time.Sleep(16 * time.Millisecond)
+	}
+	for i := 0; i < fingers; i++ {
+		emit(evAbs, absMtSlot, int32(i))
+		emit(evAbs, absMtTracking, -1)
+	}
+	emit(evKey, btnTouch, 0)
+	if fingers == 3 {
+		emit(evKey, btnToolTripletap, 0)
+	} else {
+		emit(evKey, btnToolDoubletap, 0)
+	}
+	syn()
+	time.Sleep(50 * time.Millisecond)
+}
+
 func clampStart(v, d, max int32) int32 {
 	// start so that v..v+d stays on the pad, with room for a second finger in x
 	s := v
@@ -205,6 +262,10 @@ func main() {
 			logf("swipe2 %d %d begin", n(1), n(2))
 			fingers(2, x, y, n(1), n(2), int(n(3)))
 			logf("swipe2 %d %d lifted", n(1), n(2))
+		case "pinch2", "pinch3":
+			logf("%s %d %d begin", p[0], n(1), n(2))
+			pinch(n(1), n(2), int(n(3)), p[0] == "pinch3")
+			logf("%s %d %d lifted", p[0], n(1), n(2))
 		case "click":
 			// a finger resting still on the pad, the pad pressed and released
 			emit(evAbs, absMtSlot, 0)

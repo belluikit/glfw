@@ -22,6 +22,8 @@ From the repository root, inside the session or over ssh to it:
 sh scripts/inputrig/run.sh wheel   # high-resolution wheel (belluikit/glfw#17)
 sh scripts/inputrig/run.sh keys    # typed letters, which need the keymap
 sh scripts/inputrig/run.sh swipe   # two-finger touchpad scrolls
+sh scripts/inputrig/run.sh pinch   # a pinch out, then in (belluikit/glfw#14)
+sh scripts/inputrig/run.sh pinchcancel   # a pinch a third finger cancels
 ```
 
 Each run builds the probe and the injectors with a fresh Go cache, so a C
@@ -43,12 +45,24 @@ Over ssh the probe goes to `wayland-0` in `/run/user/$UID`. Set
 - **keys**: `hello` arrives through the char callback.
 - **swipe**: each two-finger scroll is a touchpad scroll that begins, changes
   and ends.
+- **pinch**: two fingers spread from 300 to 700 pad units apart, then close
+  from 700 to 300. Each pinch must begin, change and end, with every step
+  above 1 on the way out and below 1 on the way in. The probe runs with
+  `WAYLAND_DEBUG=client`, and `checkpinch.awk` compares the product of each
+  pinch's steps with the scale of the protocol's last update, which is
+  relative to the start of the pinch. They must agree to 1e-9. Under GNOME 50
+  the two pinches came to 2.109375 and 0.449219.
+- **pinchcancel**: a third finger lands halfway through a spread. libinput
+  cancels the pinch, the compositor sends its end with `cancelled` set, and
+  GLFW must report `GLFW_GESTURE_PHASE_CANCELLED`.
 
 ## Traps
 
-- **A new uinput device's first input can go nowhere.** Each scenario puts a
-  control into the same run on the same device (the whole notches of `wheel`)
-  so that a zero is never taken at face value.
+- **A new uinput device's first input can go nowhere.** So every check asks
+  for something to arrive, never for something to be missing. `wheel` puts
+  whole notches on the same device in the same run as a control, and the
+  pinch checks compare against what the protocol log says the compositor
+  sent.
 - **The pointer must be over the probe.** The probe opens maximized for that.
   A one-finger stroke to the top-left corner opens GNOME's Activities over it.
 - **A Mac trackpad passed into a Parallels VM is a wheel in the guest, not a

@@ -36,7 +36,7 @@ func main() {
 		fmt.Printf("scroll t=%d x=%g y=%g src=%d phase=%d mods=%d\n", ms(), x, y, src, ph, mods)
 	})
 	w.SetPinchCallback(func(_ *glfw.Window, scale float64, ph glfw.GesturePhase) {
-		fmt.Printf("pinch t=%d scale=%.6f phase=%d\n", ms(), scale, ph)
+		fmt.Printf("pinch t=%d scale=%.17g phase=%d\n", ms(), scale, ph)
 	})
 	w.SetCharCallback(func(_ *glfw.Window, r rune) { fmt.Printf("char t=%d %q\n", ms(), r) })
 	w.SetCursorEnterCallback(func(_ *glfw.Window, in bool) { fmt.Printf("enter t=%d %v\n", ms(), in) })
