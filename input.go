@@ -965,9 +965,11 @@ type ScrollExCallback func(w *Window, xoff, yoff float64, source ScrollSource, p
 // otherwise wheel), every phase and the modifiers. Wayland reports the source
 // (touchpad for a finger scroll, wheel for a wheel), began, changed, ended at
 // the axis stop and cancelled when the pointer leaves mid-scroll, but no
-// momentum, since Wayland adds no coast. Windows and X11 report the
-// modifiers, with the source unknown and the phase none; on Windows they
-// include the control and shift the wheel message carries.
+// momentum, since Wayland adds no coast. On Wayland a high-resolution wheel's
+// steps finer than a notch arrive as fractional offsets where the compositor
+// offers seat version 8, and rounded to whole notches below it. Windows and
+// X11 report the modifiers, with the source unknown and the phase none; on
+// Windows they include the control and shift the wheel message carries.
 func (w *Window) SetScrollExCallback(cbfun ScrollExCallback) (previous ScrollExCallback) {
 	previous = w.fScrollExHolder
 	w.fScrollExHolder = cbfun

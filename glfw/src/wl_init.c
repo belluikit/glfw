@@ -155,8 +155,10 @@ static void registryHandleGlobal(void* userData,
         if (!_glfw.wl.seat)
         {
             // Version 5 adds the pointer's frames, axis sources and axis
-            // stops, which tell a finger scroll and its end (belluikit/glfw#13)
-            _glfw.wl.seatVersion = _glfw_min(5, version);
+            // stops, which tell a finger scroll and its end (belluikit/glfw#13).
+            // Version 8 adds axis_value120: below it a compositor sends a
+            // high-resolution wheel only in whole notches (belluikit/glfw#17)
+            _glfw.wl.seatVersion = _glfw_min(8, version);
             _glfw.wl.seat =
                 wl_registry_bind(registry, name, &wl_seat_interface,
                                  _glfw.wl.seatVersion);
@@ -1098,5 +1100,12 @@ void _glfwTerminateWayland(void)
     _glfw.wl.clipboardDataResult = NULL;
 }
 
-#endif // _GLFW_WAYLAND
+// Test hook (belluikit/glfw#17): the version the seat was bound at, 0 without
+// a seat, so a test can check that axis_value120 is negotiated. Not declared
+// in any public header.
+GLFWAPI int _glfwTestSeatVersionWayland(void)
+{
+    return _glfw.wl.seat ? (int) _glfw.wl.seatVersion : 0;
+}
 
+#endif // _GLFW_WAYLAND
