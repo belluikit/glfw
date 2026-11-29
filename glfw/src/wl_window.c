@@ -56,6 +56,7 @@
 #include "fractional-scale-v1-client-protocol.h"
 #include "text-input-unstable-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
+#include "pointer-gestures-unstable-v1-client-protocol.h"
 
 #define GLFW_BORDER_SIZE    4
 #define GLFW_CAPTION_HEIGHT 24
@@ -1860,6 +1861,135 @@ static const struct wl_pointer_listener pointerListener =
     pointerHandleAxisValue120,
 };
 
+// A trackpad pinch (belluikit/glfw#14). The protocol's scale is relative to
+// the start of the pinch, and the pinch callback reports each step relative to
+// the previous one, so each update is divided by the scale before it.
+static void pinchHandleBegin(void* userData,
+                             struct zwp_pointer_gesture_pinch_v1* pinch,
+                             uint32_t serial,
+                             uint32_t time,
+                             struct wl_surface* surface,
+                             uint32_t fingers)
+{
+    _glfw.wl.pinch.window = NULL;
+    _glfw.wl.pinch.scale = 1.0;
+
+    if (!surface)
+        return;
+    if (wl_proxy_get_tag((struct wl_proxy*) surface) != &_glfw.wl.tag)
+        return;
+
+    _GLFWwindow* window = wl_surface_get_user_data(surface);
+    // Not over the content, a decoration say
+    if (!window || surface != window->wl.surface)
+        return;
+
+    _glfw.wl.pinch.window = window;
+    _glfwInputPinch(window, 1.0, GLFW_GESTURE_PHASE_BEGAN);
+}
+
+static void pinchHandleUpdate(void* userData,
+                              struct zwp_pointer_gesture_pinch_v1* pinch,
+                              uint32_t time,
+                              wl_fixed_t dx,
+                              wl_fixed_t dy,
+                              wl_fixed_t scale,
+                              wl_fixed_t rotation)
+{
+    _GLFWwindow* window = _glfw.wl.pinch.window;
+    if (!window)
+        return;
+
+    const double total = wl_fixed_to_double(scale);
+    const double previous = _glfw.wl.pinch.scale;
+    _glfw.wl.pinch.scale = total;
+
+    // A scale of 0 would divide the next step by 0
+    if (total <= 0.0 || previous <= 0.0)
+        return;
+
+    _glfwInputPinch(window, total / previous, GLFW_GESTURE_PHASE_CHANGED);
+}
+
+static void pinchHandleEnd(void* userData,
+                           struct zwp_pointer_gesture_pinch_v1* pinch,
+                           uint32_t serial,
+                           uint32_t time,
+                           int32_t cancelled)
+{
+    _GLFWwindow* window = _glfw.wl.pinch.window;
+    _glfw.wl.pinch.window = NULL;
+    if (!window)
+        return;
+
+    _glfwInputPinch(window, 1.0, cancelled ? GLFW_GESTURE_PHASE_CANCELLED
+                                           : GLFW_GESTURE_PHASE_ENDED);
+}
+
+static const struct zwp_pointer_gesture_pinch_v1_listener pinchListener =
+{
+    pinchHandleBegin,
+    pinchHandleUpdate,
+    pinchHandleEnd,
+};
+
+// Test hooks (belluikit/glfw#14), not declared in any public header. A
+// virtual pointer can't send a gesture, so these feed the pinch handlers
+// directly: event 0 is a begin over the window's content (or, with
+// decoration set, over another surface of the window, as a fallback
+// decoration is), 1 an update with the scale since the start, 2 an end.
+//
+GLFWAPI void _glfwTestPinchWayland(GLFWwindow* handle, int event,
+                                   double scale, int cancelled, int decoration)
+{
+    _GLFWwindow* window = (_GLFWwindow*) handle;
+
+    if (event == 0)
+    {
+        struct wl_surface* surface = window->wl.surface;
+        struct wl_surface* other = NULL;
+        if (decoration)
+        {
+            other = wl_compositor_create_surface(_glfw.wl.compositor);
+            wl_proxy_set_tag((struct wl_proxy*) other, &_glfw.wl.tag);
+            wl_surface_set_user_data(other, window);
+            surface = other;
+        }
+        pinchHandleBegin(NULL, NULL, 0, 0, surface, 2);
+        if (other)
+            wl_surface_destroy(other);
+    }
+    else if (event == 1)
+        pinchHandleUpdate(NULL, NULL, 0, 0, 0, wl_fixed_from_double(scale), 0);
+    else if (event == 2)
+        pinchHandleEnd(NULL, NULL, 0, 0, cancelled);
+}
+
+// The pinch state as bits: 1 the gestures global is bound, 2 the pointer's
+// pinch gesture is made, 4 a pinch is in progress over a window
+//
+GLFWAPI int _glfwTestPinchStateWayland(void)
+{
+    return (_glfw.wl.pointerGestures ? 1 : 0) |
+           (_glfw.wl.pinchGesture ? 2 : 0) |
+           (_glfw.wl.pinch.window ? 4 : 0);
+}
+
+// Gets the pinch gesture of the seat's pointer, once both the pointer and
+// the gestures global exist, which can happen in either order
+//
+void _glfwCreatePinchGestureWayland(void)
+{
+    if (!_glfw.wl.pointerGestures || !_glfw.wl.pointer || _glfw.wl.pinchGesture)
+        return;
+
+    _glfw.wl.pinchGesture =
+        zwp_pointer_gestures_v1_get_pinch_gesture(_glfw.wl.pointerGestures,
+                                                  _glfw.wl.pointer);
+    zwp_pointer_gesture_pinch_v1_add_listener(_glfw.wl.pinchGesture,
+                                              &pinchListener, NULL);
+}
+
 static void keyboardHandleKeymap(void* userData,
                                  struct wl_keyboard* keyboard,
                                  uint32_t format,
@@ -2274,9 +2404,23 @@ static void seatHandleCapabilities(void* userData,
     {
         _glfw.wl.pointer = wl_seat_get_pointer(seat);
         wl_pointer_add_listener(_glfw.wl.pointer, &pointerListener, NULL);
+        _glfwCreatePinchGestureWayland();
     }
     else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && _glfw.wl.pointer)
     {
+        // No end will come for a pinch in progress (belluikit/glfw#14)
+        if (_glfw.wl.pinchGesture)
+        {
+            zwp_pointer_gesture_pinch_v1_destroy(_glfw.wl.pinchGesture);
+            _glfw.wl.pinchGesture = NULL;
+        }
+        if (_glfw.wl.pinch.window)
+        {
+            _GLFWwindow* window = _glfw.wl.pinch.window;
+            _glfw.wl.pinch.window = NULL;
+            _glfwInputPinch(window, 1.0, GLFW_GESTURE_PHASE_CANCELLED);
+        }
+
         wl_pointer_destroy(_glfw.wl.pointer);
         _glfw.wl.pointer = NULL;
     }
@@ -3077,6 +3221,9 @@ void _glfwDestroyWindowWayland(_GLFWwindow* window)
 {
     if (window == _glfw.wl.pointerFocus)
         _glfw.wl.pointerFocus = NULL;
+
+    if (window == _glfw.wl.pinch.window)
+        _glfw.wl.pinch.window = NULL;
 
     if (window == _glfw.wl.keyboardFocus)
         _glfw.wl.keyboardFocus = NULL;

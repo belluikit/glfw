@@ -54,6 +54,7 @@
 #include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "text-input-unstable-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
+#include "pointer-gestures-unstable-v1-client-protocol.h"
 
 // NOTE: Versions of wayland-scanner prior to 1.17.91 named every global array of
 //       wl_interface pointers 'types', making it impossible to combine several unmodified
@@ -110,6 +111,10 @@
 
 #define types _glfw_text_input_v3_types
 #include "text-input-unstable-v3-client-protocol-code.h"
+#undef types
+
+#define types _glfw_pointer_gestures_types
+#include "pointer-gestures-unstable-v1-client-protocol-code.h"
 #undef types
 
 static void wmBaseHandlePing(void* userData,
@@ -253,6 +258,18 @@ static void registryHandleGlobal(void* userData,
             wl_registry_bind(registry, name,
                              &zwp_text_input_manager_v1_interface,
                              1);
+    }
+    else if (strcmp(interface, "zwp_pointer_gestures_v1") == 0)
+    {
+        // Version 1 has the pinch, all GLFW reports (belluikit/glfw#14)
+        if (!_glfw.wl.pointerGestures)
+        {
+            _glfw.wl.pointerGestures =
+                wl_registry_bind(registry, name,
+                                 &zwp_pointer_gestures_v1_interface,
+                                 1);
+            _glfwCreatePinchGestureWayland();
+        }
     }
     else if (strcmp(interface, "zwp_text_input_manager_v3") == 0)
     {
@@ -1046,6 +1063,10 @@ void _glfwTerminateWayland(void)
         wl_data_device_destroy(_glfw.wl.dataDevice);
     if (_glfw.wl.dataDeviceManager)
         wl_data_device_manager_destroy(_glfw.wl.dataDeviceManager);
+    if (_glfw.wl.pinchGesture)
+        zwp_pointer_gesture_pinch_v1_destroy(_glfw.wl.pinchGesture);
+    if (_glfw.wl.pointerGestures)
+        zwp_pointer_gestures_v1_destroy(_glfw.wl.pointerGestures);
     if (_glfw.wl.pointer)
         wl_pointer_destroy(_glfw.wl.pointer);
     if (_glfw.wl.keyboard)

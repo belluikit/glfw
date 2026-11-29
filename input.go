@@ -990,9 +990,11 @@ type PinchCallback func(w *Window, scale float64, phase GesturePhase)
 
 // SetPinchCallback sets the pinch callback, a belluikit/glfw extension
 // (belluikit/glfw#13), called as two fingers pinch on a trackpad over the
-// window. Pinches are reported on macOS; elsewhere the callback never fires.
-// A Windows precision touchpad sends a pinch as ctrl+wheel instead, which the
-// extended scroll callback reports with ModControl.
+// window. Pinches are reported on macOS, and on Wayland where the compositor
+// offers zwp_pointer_gestures_v1 and passes the pinch on to the window.
+// Elsewhere the callback never fires. A Windows precision touchpad sends a
+// pinch as ctrl+wheel instead, which the extended scroll callback reports
+// with ModControl.
 func (w *Window) SetPinchCallback(cbfun PinchCallback) (previous PinchCallback) {
 	previous = w.fPinchHolder
 	w.fPinchHolder = cbfun
