@@ -9,6 +9,7 @@ package glfw
 //extern int _glfwTestTouchAvailableX11(void);
 //extern int _glfwTestTouchSelectedX11(GLFWwindow* window);
 //extern int _glfwTestInputTouchX11(GLFWwindow* window, int evtype, int touchID, double x, double y);
+//extern int _glfwTestRawMotionIsCopyX11(unsigned long time, double dx, double dy);
 import "C"
 
 // Bridges to the X11 touch test hooks (belluikit/bellui#1515). cgo is not
@@ -41,4 +42,10 @@ const (
 // had sent it for w, and reports whether the path took it as touch.
 func testInputTouchX11(w *Window, evtype x11TouchEvent, id int, x, y float64) bool {
 	return C._glfwTestInputTouchX11(w.data, C.int(evtype), C.int(id), C.double(x), C.double(y)) != 0
+}
+
+// testRawMotionIsCopyX11 runs one raw motion through the X11 backend's copy
+// check and reports whether it was dropped as the copy of the one before.
+func testRawMotionIsCopyX11(time uint64, dx, dy float64) bool {
+	return C._glfwTestRawMotionIsCopyX11(C.ulong(time), C.double(dx), C.double(dy)) != 0
 }

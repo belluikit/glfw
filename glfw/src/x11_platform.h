@@ -902,6 +902,12 @@ typedef struct _GLFWlibraryX11
         int         minor;
         // XInput 2.2 or later: touch events (belluikit/bellui#1515)
         GLFWbool    touch;
+        // The last raw motion taken, to drop the copy an XInput 2.1 or later
+        // server sends while the pointer is grabbed (belluikit/bellui#1515)
+        GLFWbool    rawSeen;
+        Time        rawTime;
+        double      rawDX;
+        double      rawDY;
         PFN_XIQueryVersion QueryVersion;
         PFN_XISelectEvents SelectEvents;
     } xi;

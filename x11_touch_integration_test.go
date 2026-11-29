@@ -4,7 +4,9 @@ package glfw_test
 
 import (
 	"os"
+	"os/exec"
 	"testing"
+	"time"
 
 	glfw "github.com/belluikit/glfw"
 )
@@ -117,6 +119,135 @@ func TestX11TouchEventsReachTheCallback(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("event %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// X11: raw mouse motion still reaches a window in disabled-cursor mode. The
+// touch change (belluikit/bellui#1515) rewrote the handler both share, which
+// fetches an XInput 2 event's data once for either. XTest motion, sent with
+// xdotool, comes from the XTEST pointer, which the server reports as raw
+// motion too.
+func TestX11RawMouseMotionStillArrives(t *testing.T) {
+	var x11 bool
+	do(func() { x11 = glfw.GetPlatform() == glfw.PlatformX11 })
+	if !x11 {
+		t.Skip("X11-only")
+	}
+	xdotool, err := exec.LookPath("xdotool")
+	if err != nil {
+		if os.Getenv("GLFW_TEST_REQUIRE_X11_TOUCH") != "" {
+			t.Fatal("no xdotool on the harness's Xvfb, where this test must run")
+		}
+		t.Skip("no xdotool")
+	}
+
+	var w *glfw.Window
+	do(func() {
+		glfw.DefaultWindowHints()
+		glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
+		glfw.WindowHint(glfw.Visible, glfw.True)
+		w, err = glfw.CreateWindow(320, 240, t.Name(), nil, nil)
+	})
+	if err != nil {
+		t.Fatalf("CreateWindow: %v", err)
+	}
+	t.Cleanup(func() { do(w.Destroy) })
+
+	var supported, focused bool
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		do(func() {
+			w.Focus()
+			glfw.PollEvents()
+			focused = w.GetAttrib(glfw.Focused) == glfw.True
+		})
+		if focused {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !focused {
+		t.Fatal("the window never got the focus disabled-cursor mode needs")
+	}
+
+	var moves [][2]float64
+	do(func() {
+		supported = glfw.RawMouseMotionSupported()
+		if !supported {
+			return
+		}
+		w.SetCursorPosCallback(func(_ *glfw.Window, x, y float64) {
+			moves = append(moves, [2]float64{x, y})
+		})
+		w.SetInputMode(glfw.CursorMode, glfw.CursorDisabled)
+		w.SetInputMode(glfw.RawMouseMotion, glfw.True)
+		glfw.PollEvents()
+	})
+	if !supported {
+		t.Fatal("raw mouse motion unsupported on a server with XInput 2")
+	}
+
+	var startX, startY float64
+	do(func() {
+		glfw.PollEvents()
+		moves = nil
+		startX, startY = w.GetCursorPos()
+	})
+
+	if out, err := exec.Command(xdotool, "mousemove_relative", "--", "37", "-23").CombinedOutput(); err != nil {
+		t.Fatalf("xdotool: %v: %s", err, out)
+	}
+
+	var x, y float64
+	deadline = time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		do(func() {
+			glfw.PollEvents()
+			x, y = w.GetCursorPos()
+		})
+		if x != startX || y != startY {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	// Raw motion is the device's own delta, with no acceleration applied.
+	if x-startX != 37 || y-startY != -23 {
+		t.Fatalf("virtual cursor moved by (%v, %v) after a raw (37, -23); moves %v", x-startX, y-startY, moves)
+	}
+}
+
+// X11: the raw-motion copy check drops a motion that repeats the one before
+// it in time and deltas, once. Two real motions alike in both, each followed
+// by its copy, both count (belluikit/bellui#1515).
+func TestX11RawMotionCopyIsDroppedOnce(t *testing.T) {
+	var x11 bool
+	do(func() { x11 = glfw.GetPlatform() == glfw.PlatformX11 })
+	if !x11 {
+		t.Skip("X11-only")
+	}
+
+	steps := []struct {
+		time   uint64
+		dx, dy float64
+		copy   bool
+	}{
+		{1000, 3, -2, false}, // a motion
+		{1000, 3, -2, true},  // its copy
+		{1000, 3, -2, false}, // a second motion, alike in time and deltas
+		{1000, 3, -2, true},  // its copy
+		{1000, 3, -1, false}, // same time, other deltas
+		{1000, 3, -4, false}, // same time and dx as the motion before, other dy
+		{1000, 5, -4, false}, // same time and dy as the motion before, other dx
+		{1001, 5, -4, false}, // same deltas, later
+		{1001, 5, -4, true},  // its copy
+	}
+	for i, s := range steps {
+		var got bool
+		do(func() { got = glfw.TestRawMotionIsCopyX11(s.time, s.dx, s.dy) })
+		if got != s.copy {
+			t.Errorf("step %d (%d, %v, %v): dropped as a copy = %v, want %v", i, s.time, s.dx, s.dy, got, s.copy)
 		}
 	}
 }

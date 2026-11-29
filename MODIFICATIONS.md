@@ -52,7 +52,7 @@ Alterations made by this fork (github.com/belluikit/glfw):
 - `glfw/src/wl_window.c`: IME and the preedit feedback-loop fix; MIME clipboard flavors; window parenting and modality; xdg-foreign; drag-out; seatless-compositor and data-offer listener fixes (a crash in `glfwStartWaylandDrag`); NULL-window guard on drag enter; touch input; pointer frames, axis sources and axis stops for the extended scroll callback.
 - `glfw/src/x11_init.c`: IME/preedit support; MIME clipboard flavors; window modality; drag-motion callback; XInput 2.2 requested for touch input.
 - `glfw/src/x11_platform.h`: IME/preedit support; MIME clipboard flavors; window modality; drag-motion callback; touch input.
-- `glfw/src/x11_window.c`: IME/preedit support; MIME clipboard flavors; window parenting and modality; reaping INCR clipboard transfers to a requestor that went away; drag-motion callback; scroll modifiers for the extended scroll callback; touch input (XInput 2.2 touch events) and its test hooks.
+- `glfw/src/x11_window.c`: IME/preedit support; MIME clipboard flavors; window parenting and modality; reaping INCR clipboard transfers to a requestor that went away; drag-motion callback; scroll modifiers for the extended scroll callback; touch input (XInput 2.2 touch events) and its test hooks; dropping the duplicate raw motion an XInput 2.1+ server sends under a pointer grab.
 
 The IME/preedit support is a port of the unmerged upstream pull request
 [glfw/glfw#2130](https://github.com/glfw/glfw/pull/2130).

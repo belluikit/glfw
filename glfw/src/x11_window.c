@@ -1587,6 +1587,35 @@ static void releaseMonitor(_GLFWwindow* window)
     }
 }
 
+// A client that speaks XInput 2.1 or later and grabs the pointer, as
+// disabled-cursor mode does, gets each raw motion twice: same time, same
+// deltas. Measured on Xvfb (belluikit/bellui#1515), where asking for XInput 2.2
+// instead of 2.0 moved the virtual cursor twice as far. SDL 2.0.10 to 2.26
+// dropped the copy the same way. Returns whether this raw motion is the copy
+// of the one before it. A copy is matched once, so two real motions alike in
+// time and deltas, each followed by its copy, both count.
+//
+static GLFWbool rawMotionIsCopyX11(Time time, double dx, double dy)
+{
+    const GLFWbool copy = (_glfw.x11.xi.major > 2 || _glfw.x11.xi.minor >= 1) &&
+                          _glfw.x11.xi.rawSeen &&
+                          time == _glfw.x11.xi.rawTime &&
+                          dx == _glfw.x11.xi.rawDX &&
+                          dy == _glfw.x11.xi.rawDY;
+
+    if (copy)
+        _glfw.x11.xi.rawSeen = GLFW_FALSE;
+    else
+    {
+        _glfw.x11.xi.rawSeen = GLFW_TRUE;
+        _glfw.x11.xi.rawTime = time;
+        _glfw.x11.xi.rawDX = dx;
+        _glfw.x11.xi.rawDY = dy;
+    }
+
+    return copy;
+}
+
 // Touch input (belluikit/bellui#1515). XInput 2.2 reports a touchscreen
 // contact as XI_TouchBegin, XI_TouchUpdate and XI_TouchEnd on the window that
 // selected them, with the touch id in detail and the position relative to the
@@ -1687,19 +1716,23 @@ static void processEvent(XEvent *event)
                 if (re->valuators.mask_len)
                 {
                     const double* values = re->raw_values;
-                    double xpos = window->virtualCursorPosX;
-                    double ypos = window->virtualCursorPosY;
+                    double dx = 0.0, dy = 0.0;
 
                     if (XIMaskIsSet(re->valuators.mask, 0))
                     {
-                        xpos += *values;
+                        dx = *values;
                         values++;
                     }
 
                     if (XIMaskIsSet(re->valuators.mask, 1))
-                        ypos += *values;
+                        dy = *values;
 
-                    _glfwInputCursorPos(window, xpos, ypos);
+                    if (!rawMotionIsCopyX11(re->time, dx, dy))
+                    {
+                        _glfwInputCursorPos(window,
+                                            window->virtualCursorPosX + dx,
+                                            window->virtualCursorPosY + dy);
+                    }
                 }
             }
             else
@@ -4569,4 +4602,11 @@ GLFWAPI int _glfwTestInputTouchX11(GLFWwindow* handle, int evtype,
     de.event_x = x;
     de.event_y = y;
     return inputTouchX11(evtype, &de);
+}
+
+// Runs one raw motion through the copy check, for a test of the pairing rule
+//
+GLFWAPI int _glfwTestRawMotionIsCopyX11(unsigned long time, double dx, double dy)
+{
+    return rawMotionIsCopyX11((Time) time, dx, dy);
 }
