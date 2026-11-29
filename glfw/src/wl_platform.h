@@ -565,7 +565,9 @@ typedef struct _GLFWlibraryWayland
     // The version the seat was bound at, and the scroll of the pointer frame
     // being gathered (belluikit/glfw#13). From seat version 5 a pointer
     // groups the axis values, their source and the end of a finger scroll
-    // into frames; GLFW reports a frame as one extended scroll.
+    // into frames; GLFW reports a frame as one extended scroll. The seat is
+    // bound at up to version 8, below which a compositor rounds a
+    // high-resolution wheel to whole notches (belluikit/glfw#17).
     uint32_t                    seatVersion;
     struct {
         double                  x, y;

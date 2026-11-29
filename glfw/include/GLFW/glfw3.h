@@ -6048,7 +6048,9 @@ GLFWAPI GLFWtouchfun glfwSetTouchCallback(GLFWwindow* window, GLFWtouchfun callb
  *    `GLFW_GESTURE_PHASE_CHANGED`, `GLFW_GESTURE_PHASE_ENDED` at the axis stop,
  *    `GLFW_GESTURE_PHASE_CANCELLED` when the pointer leaves mid-scroll, and the
  *    modifiers. Wayland adds no coast after a finger scroll, so there is no
- *    `GLFW_GESTURE_PHASE_MOMENTUM`.
+ *    `GLFW_GESTURE_PHASE_MOMENTUM`. From seat version 8 a high-resolution
+ *    wheel's steps finer than a notch arrive as fractional offsets; with an
+ *    older seat the compositor rounds them to whole notches.
  *  - Windows: the modifiers, including those the wheel message itself
  *    carries. The source is unknown and the phase none.
  *  - X11: the modifiers. The source is unknown and the phase none.

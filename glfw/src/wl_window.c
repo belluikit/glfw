@@ -1837,6 +1837,15 @@ static void pointerHandleAxisDiscrete(void* userData,
     // The same frame carries the axis value, which is what GLFW reports
 }
 
+static void pointerHandleAxisValue120(void* userData,
+                                      struct wl_pointer* pointer,
+                                      uint32_t axis,
+                                      int32_t value120)
+{
+    // From seat version 8 this replaces axis_discrete, and the same frame
+    // carries the axis value, which is what GLFW reports (belluikit/glfw#17)
+}
+
 static const struct wl_pointer_listener pointerListener =
 {
     pointerHandleEnter,
@@ -1848,6 +1857,7 @@ static const struct wl_pointer_listener pointerListener =
     pointerHandleAxisSource,
     pointerHandleAxisStop,
     pointerHandleAxisDiscrete,
+    pointerHandleAxisValue120,
 };
 
 static void keyboardHandleKeymap(void* userData,
@@ -1870,7 +1880,8 @@ static void keyboardHandleKeymap(void* userData,
         return;
     }
 
-    mapStr = mmap(NULL, size, PROT_READ, MAP_SHARED, fd, 0);
+    // From seat version 7 the keymap must be mapped private (belluikit/glfw#17)
+    mapStr = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
     if (mapStr == MAP_FAILED) {
         close(fd);
         return;

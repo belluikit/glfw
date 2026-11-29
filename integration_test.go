@@ -287,10 +287,12 @@ func TestStartWaylandDragNoCrash(t *testing.T) {
 }
 
 // TestWaylandScrollExReportsFingerGesture covers belluikit/glfw#13 on
-// Wayland: with the seat bound at version 5, a finger scroll reaches the
-// extended scroll callback as a touchpad gesture that begins, changes and
+// Wayland: with the seat bound at version 5 or later, a finger scroll reaches
+// the extended scroll callback as a touchpad gesture that begins, changes and
 // ends at its axis stop, and a wheel step as a wheel with no phase. The
-// virtual-pointer injector sends both through a real wlroots compositor.
+// virtual-pointer injector sends both through a real wlroots compositor. At
+// seat version 8 the wheel step arrives with axis_value120 instead of
+// axis_discrete (belluikit/glfw#17), so this also runs that listener.
 func TestWaylandScrollExReportsFingerGesture(t *testing.T) {
 	var wayland bool
 	do(func() { wayland = glfw.GetPlatform() == glfw.PlatformWayland })
@@ -359,4 +361,27 @@ func TestWaylandScrollExReportsFingerGesture(t *testing.T) {
 			t.Errorf("scroll %d: got %+v, want %+v (all: %v)", i, got[i], want[i], got)
 		}
 	}
+}
+
+// Wayland: the seat is bound at version 8 or later, where the compositor
+// offers it, so a high-resolution wheel reaches the app in its fine steps
+// (axis_value120) rather than rounded to whole notches (belluikit/glfw#17).
+// The harness's sway offers version 9. That the fine steps then arrive as
+// fractional offsets was measured under GNOME with a uinput wheel; a virtual
+// pointer can only send whole notches, so it can't be checked here.
+func TestWaylandSeatBoundForValue120(t *testing.T) {
+	var wayland bool
+	do(func() { wayland = glfw.GetPlatform() == glfw.PlatformWayland })
+	if !wayland {
+		t.Skip("Wayland-only")
+	}
+	var v int
+	do(func() { v = glfw.TestSeatVersionWayland() })
+	if v == 0 {
+		t.Skip("the compositor offers no wl_seat")
+	}
+	if v < 8 {
+		t.Fatalf("wl_seat bound at version %d; want 8 or later (axis_value120)", v)
+	}
+	t.Logf("wl_seat bound at version %d", v)
 }
