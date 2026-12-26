@@ -1657,8 +1657,21 @@ static GLFWbool inputTouchX11(int evtype, void* data)
         return GLFW_TRUE;
     }
 
+    if (de->time != CurrentTime)
+        _glfwSetInputEventTimeMs((uint32_t) de->time);
     _glfwInputTouch(window, (int) de->detail, phase, de->event_x, de->event_y);
     return GLFW_TRUE;
+}
+
+// Records where and when a mouse button event happened
+// (belluikit/bellui#2081, belluikit/bellui#2112)
+//
+static void setInputEventX11(const XButtonEvent* event)
+{
+    _glfwSetInputEventPos(event->x, event->y);
+    // A client that makes up an event may leave the time out
+    if (event->time != CurrentTime)
+        _glfwSetInputEventTimeMs((uint32_t) event->time);
 }
 
 // Process the specified X event
@@ -1898,6 +1911,7 @@ static void processEvent(XEvent *event)
         case ButtonPress:
         {
             const int mods = translateState(event->xbutton.state);
+            setInputEventX11(&event->xbutton);
 
             if (event->xbutton.button == Button1)
                 _glfwInputMouseClick(window, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, mods);
@@ -1930,12 +1944,15 @@ static void processEvent(XEvent *event)
                                      mods);
             }
 
+            // Not reported for the buttons that scroll
+            _glfwClearInputEvent();
             return;
         }
 
         case ButtonRelease:
         {
             const int mods = translateState(event->xbutton.state);
+            setInputEventX11(&event->xbutton);
 
             if (event->xbutton.button == Button1)
             {
@@ -1968,6 +1985,8 @@ static void processEvent(XEvent *event)
                                      mods);
             }
 
+            // Not reported for the buttons that scroll
+            _glfwClearInputEvent();
             return;
         }
 
@@ -4591,7 +4610,8 @@ GLFWAPI int _glfwTestTouchSelectedX11(GLFWwindow* handle)
 // touchscreen. Returns whether the path took it as a touch event
 //
 GLFWAPI int _glfwTestInputTouchX11(GLFWwindow* handle, int evtype,
-                                   int touchID, double x, double y)
+                                   int touchID, double x, double y,
+                                   unsigned long time)
 {
     _GLFWwindow* window = (_GLFWwindow*) handle;
     XIDeviceEvent de;
@@ -4601,6 +4621,7 @@ GLFWAPI int _glfwTestInputTouchX11(GLFWwindow* handle, int evtype,
     de.detail = touchID;
     de.event_x = x;
     de.event_y = y;
+    de.time = time;
     return inputTouchX11(evtype, &de);
 }
 

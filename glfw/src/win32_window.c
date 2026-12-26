@@ -1279,6 +1279,7 @@ static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             else
                 phase = GLFW_TOUCH_MOVE;
 
+            _glfwSetInputEventTimeMs((uint32_t) GetMessageTime());
             _glfwInputTouch(window, (int) pointerId, phase, pos.x, pos.y);
             return 0;
         }
@@ -1322,6 +1323,8 @@ static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             if (i > GLFW_MOUSE_BUTTON_LAST)
                 SetCapture(hWnd);
 
+            _glfwSetInputEventPos(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+            _glfwSetInputEventTimeMs((uint32_t) GetMessageTime());
             _glfwInputMouseClick(window, button, action, getKeyMods());
 
             for (i = 0;  i <= GLFW_MOUSE_BUTTON_LAST;  i++)

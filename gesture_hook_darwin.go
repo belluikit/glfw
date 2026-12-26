@@ -51,8 +51,24 @@ static void glfwTestCocoaMagnify(GLFWwindow* window, double magnification, unsig
     e.testPhase = (NSEventPhase) phase;
     [[glfwGetCocoaWindow(window) contentView] magnifyWithEvent:e];
 }
+
+static void glfwTestCocoaClick(GLFWwindow* window, double x, double y, int press, double timestamp)
+{
+    NSWindow* w = glfwGetCocoaWindow(window);
+    NSView* view = [w contentView];
+    NSEvent* e = [NSEvent mouseEventWithType:press ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp
+                                    location:NSMakePoint(x, [view frame].size.height - y)
+                               modifierFlags:0 timestamp:timestamp windowNumber:[w windowNumber]
+                                     context:nil eventNumber:0 clickCount:1 pressure:press];
+    if (press)
+        [view mouseDown:e];
+    else
+        [view mouseUp:e];
+}
 */
 import "C"
+
+import "time"
 
 // CocoaEventPhase is an NSEventPhase, for SimulateCocoaScroll and
 // SimulateCocoaMagnify.
@@ -92,4 +108,16 @@ func SimulateCocoaScroll(w *Window, dx, dy float64, precise bool, phase, momentu
 // for the tests; call it on the main thread.
 func SimulateCocoaMagnify(w *Window, magnification float64, phase CocoaEventPhase) {
 	C.glfwTestCocoaMagnify(w.data, C.double(magnification), C.ulong(phase))
+}
+
+// SimulateCocoaClick hands GLFW's content view a press or release of the left
+// button at a point of the content area and a time since the system started, as
+// AppKit would (belluikit/bellui#2112). It exists only in glfwcocoatest builds,
+// for the tests; call it on the main thread.
+func SimulateCocoaClick(w *Window, x, y float64, press bool, at time.Duration) {
+	p := C.int(0)
+	if press {
+		p = 1
+	}
+	C.glfwTestCocoaClick(w.data, C.double(x), C.double(y), p, C.double(at.Seconds()))
 }

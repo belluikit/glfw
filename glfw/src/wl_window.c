@@ -1663,6 +1663,7 @@ static void pointerHandleButton(void* userData,
 
         _glfw.wl.serial = serial;
 
+        _glfwSetInputEventTimeMs(time);
         _glfwInputMouseClick(window,
                              button - BTN_LEFT,
                              state == WL_POINTER_BUTTON_STATE_PRESSED,
@@ -2297,6 +2298,7 @@ static void touchHandleDown(void* userData,
         _glfw.wl.touchPoints[i].x = wl_fixed_to_double(x);
         _glfw.wl.touchPoints[i].y = wl_fixed_to_double(y);
 
+        _glfwSetInputEventTimeMs(time);
         _glfwInputTouch(window, id, GLFW_TOUCH_BEGIN,
                         _glfw.wl.touchPoints[i].x,
                         _glfw.wl.touchPoints[i].y);
@@ -2318,6 +2320,7 @@ static void touchHandleUp(void* userData,
             continue;
 
         _glfw.wl.touchPoints[i].inUse = GLFW_FALSE;
+        _glfwSetInputEventTimeMs(time);
         _glfwInputTouch(_glfw.wl.touchPoints[i].window, id, GLFW_TOUCH_END,
                         _glfw.wl.touchPoints[i].x,
                         _glfw.wl.touchPoints[i].y);
@@ -2339,6 +2342,7 @@ static void touchHandleMotion(void* userData,
 
         _glfw.wl.touchPoints[i].x = wl_fixed_to_double(x);
         _glfw.wl.touchPoints[i].y = wl_fixed_to_double(y);
+        _glfwSetInputEventTimeMs(time);
         _glfwInputTouch(_glfw.wl.touchPoints[i].window, id, GLFW_TOUCH_MOVE,
                         _glfw.wl.touchPoints[i].x,
                         _glfw.wl.touchPoints[i].y);

@@ -13,6 +13,9 @@
 // With "scroll" as the first argument (then the optional extent) it scrolls
 // over the centre instead (belluikit/glfw#13): one wheel step, then a finger
 // scroll of three frames ending in an axis stop.
+//
+// With "click" as the first argument it presses over the centre, releases
+// half a second later and then moves away (belluikit/bellui#2081).
 #include <linux/input-event-codes.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -79,7 +82,8 @@ static void inject_scroll(struct wl_display* dpy, struct zwlr_virtual_pointer_v1
 int main(int argc, char** argv)
 {
     int scroll = argc > 1 && strcmp(argv[1], "scroll") == 0;
-    if (scroll) {
+    int click = argc > 1 && strcmp(argv[1], "click") == 0;
+    if (scroll || click) {
         argc--;
         argv++;
     }
@@ -124,6 +128,19 @@ int main(int argc, char** argv)
     zwlr_virtual_pointer_v1_frame(vp);
     wl_display_flush(dpy);
     nap(500);
+
+    if (click) {
+        zwlr_virtual_pointer_v1_button(vp, now_ms(), BTN_LEFT,
+                                       WL_POINTER_BUTTON_STATE_RELEASED);
+        zwlr_virtual_pointer_v1_frame(vp);
+        zwlr_virtual_pointer_v1_motion_absolute(vp, now_ms(), cx + 60, cy + 40, w, h);
+        zwlr_virtual_pointer_v1_frame(vp);
+        wl_display_flush(dpy);
+        wl_display_roundtrip(dpy);
+        zwlr_virtual_pointer_v1_destroy(vp);
+        wl_display_disconnect(dpy);
+        return 0;
+    }
 
     // Drag while held: the compositor now routes the drag offer back to the
     // source surface and emits wl_data_offer.source_actions (the v3 event that

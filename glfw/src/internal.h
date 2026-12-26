@@ -826,6 +826,19 @@ struct _GLFWlibrary
 
     _GLFWplatform       platform;
 
+    // What the platform said about the mouse button or touch event being
+    // reported (belluikit/bellui#2081, belluikit/bellui#2112)
+    struct {
+        GLFWbool        hasPos;
+        double          xpos, ypos;
+        GLFWbool        hasTime;
+        double          time;
+        // The last 32-bit millisecond time, and what it was extended to
+        GLFWbool        msSeen;
+        uint32_t        lastMs;
+        int64_t         ms;
+    } inputEvent;
+
     struct {
         _GLFWinitconfig init;
         _GLFWfbconfig   framebuffer;
@@ -992,6 +1005,10 @@ void _glfwInputIMEStatus(_GLFWwindow* window);
 void _glfwInputPreeditCandidate(_GLFWwindow* window);
 void _glfwInputScroll(_GLFWwindow* window, double xoffset, double yoffset);
 void _glfwInputMouseClick(_GLFWwindow* window, int button, int action, int mods);
+void _glfwSetInputEventPos(double xpos, double ypos);
+void _glfwSetInputEventTime(double seconds);
+void _glfwSetInputEventTimeMs(uint32_t ms);
+void _glfwClearInputEvent(void);
 void _glfwInputCursorPos(_GLFWwindow* window, double xpos, double ypos);
 void _glfwInputCursorEnter(_GLFWwindow* window, GLFWbool entered);
 void _glfwInputDrop(_GLFWwindow* window, int count, const char** names);
