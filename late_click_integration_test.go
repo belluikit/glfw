@@ -1,5 +1,8 @@
 //go:build glfwintegration && ((linux && !x11 && !wayland) || (linux && x11))
 
+// The file name puts these after integration_test.go: TestStartWaylandDragGuard
+// needs a process that has seen no button press.
+
 package glfw_test
 
 import (
