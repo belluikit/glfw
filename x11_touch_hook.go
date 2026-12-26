@@ -8,7 +8,7 @@ package glfw
 //#include "glfw/include/GLFW/glfw3.h"
 //extern int _glfwTestTouchAvailableX11(void);
 //extern int _glfwTestTouchSelectedX11(GLFWwindow* window);
-//extern int _glfwTestInputTouchX11(GLFWwindow* window, int evtype, int touchID, double x, double y);
+//extern int _glfwTestInputTouchX11(GLFWwindow* window, int evtype, int touchID, double x, double y, unsigned long time);
 //extern int _glfwTestRawMotionIsCopyX11(unsigned long time, double dx, double dy);
 import "C"
 
@@ -41,7 +41,13 @@ const (
 // testInputTouchX11 feeds one XI event to the touch path as if the server
 // had sent it for w, and reports whether the path took it as touch.
 func testInputTouchX11(w *Window, evtype x11TouchEvent, id int, x, y float64) bool {
-	return C._glfwTestInputTouchX11(w.data, C.int(evtype), C.int(id), C.double(x), C.double(y)) != 0
+	return testInputTouchAtX11(w, evtype, id, x, y, 0)
+}
+
+// testInputTouchAtX11 is testInputTouchX11 for an event with a server time, in
+// milliseconds. Zero is CurrentTime: none.
+func testInputTouchAtX11(w *Window, evtype x11TouchEvent, id int, x, y float64, ms uint32) bool {
+	return C._glfwTestInputTouchX11(w.data, C.int(evtype), C.int(id), C.double(x), C.double(y), C.ulong(ms)) != 0
 }
 
 // testRawMotionIsCopyX11 runs one raw motion through the X11 backend's copy

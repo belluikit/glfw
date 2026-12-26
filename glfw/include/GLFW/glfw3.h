@@ -5219,7 +5219,7 @@ GLFWAPI int glfwGetMouseButton(GLFWwindow* window, int button);
  *  @param[in] window The desired window.
  *  @param[out] xpos Where to store the cursor x-coordinate, relative to the
  *  left edge of the content area, or `NULL`.
- *  @param[out] ypos Where to store the cursor y-coordinate, relative to the to
+ *  @param[out] ypos Where to store the cursor y-coordinate, relative to the
  *  top edge of the content area, or `NULL`.
  *
  *  @errors Possible errors include @ref GLFW_NOT_INITIALIZED and @ref
@@ -6075,6 +6075,61 @@ GLFWAPI GLFWtouchfun glfwSetTouchCallback(GLFWwindow* window, GLFWtouchfun callb
  *  @ingroup input
  */
 GLFWAPI GLFWscrollexfun glfwSetScrollExCallback(GLFWwindow* window, GLFWscrollexfun callback);
+
+/*! @brief Retrieves where the mouse button event being reported happened.
+ *
+ *  This function returns the cursor position the platform put on the mouse
+ *  button event whose @ref GLFWmousebuttonfun is running, a belluikit/glfw
+ *  extension (belluikit/bellui#2112). @ref glfwGetCursorPos returns where the
+ *  cursor is now, which is another place when the event waited for a busy
+ *  application and the user moved on.
+ *
+ *  Call it at the start of the callback, before anything that processes
+ *  events. It returns the same as @ref glfwGetCursorPos outside of the
+ *  callback, while the cursor is disabled, and on Wayland, whose button events
+ *  carry no position but always follow the motion that led to them.
+ *
+ *  @param[in] window The window the event was reported for.
+ *  @param[out] xpos Where to store the cursor x-coordinate, relative to the
+ *  left edge of the content area, or `NULL`.
+ *  @param[out] ypos Where to store the cursor y-coordinate, relative to the
+ *  top edge of the content area, or `NULL`.
+ *
+ *  @errors Possible errors include @ref GLFW_NOT_INITIALIZED and @ref
+ *  GLFW_PLATFORM_ERROR.
+ *
+ *  @thread_safety This function must only be called from the main thread.
+ *
+ *  @ingroup input
+ */
+GLFWAPI void glfwGetMouseButtonPos(GLFWwindow* window, double* xpos, double* ypos);
+
+/*! @brief Retrieves when the event being reported happened.
+ *
+ *  This function returns the time the platform put on the event whose
+ *  @ref GLFWmousebuttonfun or @ref GLFWtouchfun is running, a belluikit/glfw
+ *  extension (belluikit/bellui#2081). Two clicks that waited for a busy
+ *  application are reported right after each other however far apart they
+ *  were; their times tell.
+ *
+ *  The time is in seconds on a clock of the platform's own. Only compare it
+ *  with other times from this function, not with @ref glfwGetTime.
+ *
+ *  Call it at the start of the callback, before anything that processes
+ *  events.
+ *
+ *  @param[out] seconds Where to store the time, or `NULL`.
+ *  @return `GLFW_TRUE` if the event has a time, or `GLFW_FALSE` outside of
+ *  the callbacks and for an event the platform gave none: a release or cancel
+ *  GLFW reports itself, or one another program made up.
+ *
+ *  @errors Possible errors include @ref GLFW_NOT_INITIALIZED.
+ *
+ *  @thread_safety This function must only be called from the main thread.
+ *
+ *  @ingroup input
+ */
+GLFWAPI int glfwGetInputEventTime(double* seconds);
 
 /*! @brief Sets the pinch callback.
  *

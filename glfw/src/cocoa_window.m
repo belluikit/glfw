@@ -201,6 +201,20 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 // Delegate for window related notifications
 //------------------------------------------------------------------------
 
+// Records where and when a mouse button event happened
+// (belluikit/bellui#2081, belluikit/bellui#2112)
+//
+static void setInputEvent(_GLFWwindow* window, NSEvent* event)
+{
+    const NSRect contentRect = [window->ns.view frame];
+    // NOTE: The returned location uses base 0,1 not 0,0
+    const NSPoint pos = [event locationInWindow];
+
+    _glfwSetInputEventPos(pos.x, contentRect.size.height - pos.y);
+    if ([event timestamp] > 0.0)
+        _glfwSetInputEventTime([event timestamp]);
+}
+
 @interface GLFWWindowDelegate : NSObject
 {
     _GLFWwindow* window;
@@ -409,6 +423,7 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 
 - (void)mouseDown:(NSEvent *)event
 {
+    setInputEvent(window, event);
     _glfwInputMouseClick(window,
                          GLFW_MOUSE_BUTTON_LEFT,
                          GLFW_PRESS,
@@ -422,6 +437,7 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 
 - (void)mouseUp:(NSEvent *)event
 {
+    setInputEvent(window, event);
     _glfwInputMouseClick(window,
                          GLFW_MOUSE_BUTTON_LEFT,
                          GLFW_RELEASE,
@@ -454,6 +470,7 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 
 - (void)rightMouseDown:(NSEvent *)event
 {
+    setInputEvent(window, event);
     _glfwInputMouseClick(window,
                          GLFW_MOUSE_BUTTON_RIGHT,
                          GLFW_PRESS,
@@ -467,6 +484,7 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 
 - (void)rightMouseUp:(NSEvent *)event
 {
+    setInputEvent(window, event);
     _glfwInputMouseClick(window,
                          GLFW_MOUSE_BUTTON_RIGHT,
                          GLFW_RELEASE,
@@ -475,6 +493,7 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 
 - (void)otherMouseDown:(NSEvent *)event
 {
+    setInputEvent(window, event);
     _glfwInputMouseClick(window,
                          (int) [event buttonNumber],
                          GLFW_PRESS,
@@ -488,6 +507,7 @@ static const NSRange kEmptyRange = { NSNotFound, 0 };
 
 - (void)otherMouseUp:(NSEvent *)event
 {
+    setInputEvent(window, event);
     _glfwInputMouseClick(window,
                          (int) [event buttonNumber],
                          GLFW_RELEASE,

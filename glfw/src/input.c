@@ -429,6 +429,49 @@ void _glfwInputPinch(_GLFWwindow* window, double scale, int phase)
         window->callbacks.pinch((GLFWwindow*) window, scale, phase);
 }
 
+// Records where the mouse button event about to be reported happened, relative
+// to the content area (belluikit/bellui#2112)
+//
+void _glfwSetInputEventPos(double xpos, double ypos)
+{
+    _glfw.inputEvent.hasPos = GLFW_TRUE;
+    _glfw.inputEvent.xpos = xpos;
+    _glfw.inputEvent.ypos = ypos;
+}
+
+// Records when the mouse button or touch event about to be reported happened
+// (belluikit/bellui#2081)
+//
+void _glfwSetInputEventTime(double seconds)
+{
+    _glfw.inputEvent.hasTime = GLFW_TRUE;
+    _glfw.inputEvent.time = seconds;
+}
+
+// As _glfwSetInputEventTime, for a platform whose event times are 32-bit
+// milliseconds, which start over every 49.7 days
+//
+void _glfwSetInputEventTimeMs(uint32_t ms)
+{
+    if (_glfw.inputEvent.msSeen)
+        _glfw.inputEvent.ms += (int32_t) (ms - _glfw.inputEvent.lastMs);
+    else
+        _glfw.inputEvent.ms = ms;
+
+    _glfw.inputEvent.msSeen = GLFW_TRUE;
+    _glfw.inputEvent.lastMs = ms;
+    _glfwSetInputEventTime(_glfw.inputEvent.ms / 1000.0);
+}
+
+// Forgets the event once it is reported, so the next one without a position or
+// time does not get this one's
+//
+void _glfwClearInputEvent(void)
+{
+    _glfw.inputEvent.hasPos = GLFW_FALSE;
+    _glfw.inputEvent.hasTime = GLFW_FALSE;
+}
+
 // Notifies shared code of a mouse button click event
 //
 void _glfwInputMouseClick(_GLFWwindow* window, int button, int action, int mods)
@@ -452,6 +495,8 @@ void _glfwInputMouseClick(_GLFWwindow* window, int button, int action, int mods)
 
     if (window->callbacks.mouseButton)
         window->callbacks.mouseButton((GLFWwindow*) window, button, action, mods);
+
+    _glfwClearInputEvent();
 }
 
 // Notifies shared code of a cursor motion event
@@ -516,6 +561,8 @@ void _glfwInputTouch(_GLFWwindow* window, int touchID, int phase, double xpos, d
 
     if (window->callbacks.touch)
         window->callbacks.touch((GLFWwindow*) window, touchID, phase, xpos, ypos);
+
+    _glfwClearInputEvent();
 }
 
 // Notifies shared code of a joystick connection or disconnection
@@ -1248,6 +1295,38 @@ GLFWAPI GLFWtouchfun glfwSetTouchCallback(GLFWwindow* handle, GLFWtouchfun cbfun
         _glfw.platform.setTouchInput(window, enabled);
 
     return cbfun;
+}
+
+GLFWAPI void glfwGetMouseButtonPos(GLFWwindow* handle, double* xpos, double* ypos)
+{
+    _GLFWwindow* window = (_GLFWwindow*) handle;
+    assert(window != NULL);
+
+    if (_glfw.inputEvent.hasPos && window->cursorMode != GLFW_CURSOR_DISABLED)
+    {
+        if (xpos)
+            *xpos = _glfw.inputEvent.xpos;
+        if (ypos)
+            *ypos = _glfw.inputEvent.ypos;
+        return;
+    }
+
+    glfwGetCursorPos(handle, xpos, ypos);
+}
+
+GLFWAPI int glfwGetInputEventTime(double* seconds)
+{
+    if (seconds)
+        *seconds = 0.0;
+
+    _GLFW_REQUIRE_INIT_OR_RETURN(GLFW_FALSE);
+
+    if (!_glfw.inputEvent.hasTime)
+        return GLFW_FALSE;
+
+    if (seconds)
+        *seconds = _glfw.inputEvent.time;
+    return GLFW_TRUE;
 }
 
 GLFWAPI GLFWscrollexfun glfwSetScrollExCallback(GLFWwindow* handle, GLFWscrollexfun cbfun)

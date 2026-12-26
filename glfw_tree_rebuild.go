@@ -9,4 +9,4 @@ package glfw
 // inputs.
 //
 //lint:ignore U1000 ^
-const upstreamTreeSHA = "9b6f4c33624b17e6970722a2b1fbc095fad809fa"
+const upstreamTreeSHA = "ba54d6670fe3e4652a766be1dee356b3fc8ca624"

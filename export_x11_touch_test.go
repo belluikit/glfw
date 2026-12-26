@@ -8,6 +8,7 @@ var (
 	TestTouchAvailableX11  = testTouchAvailableX11
 	TestTouchSelectedX11   = testTouchSelectedX11
 	TestInputTouchX11      = testInputTouchX11
+	TestInputTouchAtX11    = testInputTouchAtX11
 	TestRawMotionIsCopyX11 = testRawMotionIsCopyX11
 )
 

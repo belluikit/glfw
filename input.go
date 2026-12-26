@@ -26,6 +26,7 @@ import "C"
 
 import (
 	"image"
+	"time"
 	"unsafe"
 )
 
@@ -903,6 +904,39 @@ func (w *Window) SetTouchCallback(cbfun TouchCallback) (previous TouchCallback) 
 	}
 	panicError()
 	return previous
+}
+
+// GetMouseButtonPos returns where the click being reported happened, relative
+// to the content area. It is a belluikit/glfw extension
+// (belluikit/bellui#2112) for use at the start of a MouseButtonCallback.
+// GetCursorPos returns where the cursor is now, which is another place when
+// the click waited for a busy application and the user moved on.
+//
+// Outside of the callback, while the cursor is disabled and on Wayland it
+// returns what GetCursorPos does. A Wayland button event carries no position,
+// but always follows the motion that led to it.
+func (w *Window) GetMouseButtonPos() (x, y float64) {
+	var xpos, ypos C.double
+	C.glfwGetMouseButtonPos(w.data, &xpos, &ypos)
+	panicError()
+	return float64(xpos), float64(ypos)
+}
+
+// GetInputEventTime returns when the click or touch being reported happened.
+// It is a belluikit/glfw extension (belluikit/bellui#2081) for use at the start
+// of a MouseButtonCallback or TouchCallback. Clicks that waited for a busy
+// application are reported right after each other however far apart they were;
+// their times tell.
+//
+// The time runs on a clock of the platform's own: compare it only with other
+// times from this function. ok is false outside of those callbacks, and for an
+// event with no time, such as a release GLFW reports itself when the window
+// loses the focus.
+func GetInputEventTime() (at time.Duration, ok bool) {
+	var seconds C.double
+	ok = glfwbool(C.glfwGetInputEventTime(&seconds))
+	panicError()
+	return time.Duration(float64(seconds) * float64(time.Second)), ok
 }
 
 // ScrollSource is the device a scroll reported to a ScrollExCallback came
